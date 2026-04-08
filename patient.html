@@ -186,6 +186,31 @@
 
 <body class="bg-gray-50 min-h-screen">
 
+  <script>
+    // System Error Catchers
+    window.onerror = function(msg, url, line) {
+      alert("Глобал алдаа: " + msg + "\nМөр: " + line);
+      return false;
+    };
+    window.addEventListener("unhandledrejection", function(event) {
+      if(event && event.reason && event.reason.message && event.reason.message.includes("Timeout")) {
+        // do nothing for explicit timeouts
+      } else {
+        alert("Unhandled Promise Алдаа: " + (event.reason ? event.reason.message || event.reason : "Тодорхойгүй"));
+      }
+    });
+
+    window.submitFirebaseRecord = function(record) {
+      alert("Firebase систем хараахан ачааллаж дуусаагүй эсвэл интернэт холболтгүй байна!");
+    };
+    window.searchPatientFirebase = function(name) {
+      alert("Хайх горим ажиллахад бэлэн биш байна. Интернэт эсвэл системээ шалгана уу.");
+    };
+    window.registerPatientFirebase = function(name, room) {
+      alert("Бүртгэх горим бэлэн биш байна.");
+    };
+  </script>
+
   <!-- НЭВТРЭХ БА БҮРТГЭЛ ЦОНХ -->
   <div class="fixed inset-0 bg-blue-50 z-50 flex flex-col items-center justify-center p-4" id="register-modal"
     style="display: none;">
@@ -252,10 +277,13 @@
       </button>
     </div>
 
-    <!-- Цаг -->
-    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100 flex justify-between items-center">
-      <p class="text-lg font-bold text-gray-700">🕒 Бүртгэж буй цаг:</p>
-      <div class="text-2xl font-black text-gray-800" id="current-time-display">--:--</div>
+    <!-- Огноо болон Цаг сонгох -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100">
+      <p class="text-lg font-bold text-gray-700 mb-2">🕒 Бүртгэж буй огноо, цаг:</p>
+      <div class="flex gap-4">
+        <input type="date" id="record-date" class="flex-1 p-3 border-2 border-gray-200 rounded-xl font-bold text-gray-700 bg-gray-50 focus:border-blue-500 outline-none transition">
+        <input type="time" id="record-time" class="flex-1 p-3 border-2 border-gray-200 rounded-xl font-bold text-gray-700 text-center bg-gray-50 focus:border-blue-500 outline-none transition">
+      </div>
     </div>
 
     <!-- ГАРСАН ШИНГЭН -->
@@ -400,57 +428,43 @@
     </p>
   </div>
 
-  <!-- Firebase ба Үндсэн логик (НЭГТГЭСЭН) -->
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-    import { getFirestore, collection, addDoc, doc, getDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+  <!-- ҮНДСЭН UI ЛОГИК -->
+  <script>
+    window.currentPatientId = localStorage.getItem("patientId");
+    window.currentPatientName = localStorage.getItem("patientName");
+    window.currentPatientRoom = localStorage.getItem("patientRoom");
 
-    // ⚠️  FIREBASE ТОХИРГОО 
-    const firebaseConfig = {
-      apiKey: "AIzaSyBZ_k96ZmOFhzFsPFLMJQ9PpLrlfFfSAtc",
-      authDomain: "emneleg-project.firebaseapp.com",
-      projectId: "emneleg-project",
-      storageBucket: "emneleg-project.firebasestorage.app",
-      messagingSenderId: "747517203584",
-      appId: "1:747517203584:web:7f9c5db0fa183ff630c265",
-      measurementId: "G-RV3LS55CQE"
+    function setInitialDateTime() {
+      try {
+        const now = new Date();
+        document.getElementById("today-date").textContent =
+          now.getFullYear() + " оны " + (now.getMonth() + 1) + " дугаар сарын " + now.getDate() + ", " +
+          ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"][now.getDay()] + " гараг";
+
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        document.getElementById("record-date").value = `${now.getFullYear()}-${m}-${d}`;
+
+        const hr = String(now.getHours()).padStart(2, '0');
+        const min = String(now.getMinutes()).padStart(2, '0');
+        document.getElementById("record-time").value = `${hr}:${min}`;
+      } catch(e) { /* ignore */ }
+    }
+    setInitialDateTime();
+
+    window.checkPatientInfo = function() {
+      try {
+        if (!window.currentPatientId) {
+          document.getElementById("main-content").style.display = "none";
+          document.getElementById("register-modal").style.display = "flex";
+        } else {
+          document.getElementById("register-modal").style.display = "none";
+          document.getElementById("main-content").style.display = "block";
+          document.getElementById("patient-name-display").textContent = window.currentPatientName;
+          document.getElementById("patient-room-display").textContent = "Өрөө: " + (window.currentPatientRoom || "-");
+        }
+      } catch (err) { alert("checkPatientInfo алдаа: " + err.message); }
     };
-
-    const app = initializeApp(firebaseConfig);
-    const db = getFirestore(app);
-    window._db = db;
-    window._fs = { collection, addDoc, doc, getDoc, getDocs, query, where };
-
-    let currentPatientId = localStorage.getItem("patientId");
-    let currentPatientName = localStorage.getItem("patientName");
-    let currentPatientRoom = localStorage.getItem("patientRoom");
-
-    // Огноо ба Цаг харуулах
-    function updateClock() {
-      const now = new Date();
-      document.getElementById("today-date").textContent =
-        now.getFullYear() + " оны " + (now.getMonth() + 1) + " дугаар сарын " + now.getDate() + ", " +
-        ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"][now.getDay()] + " гараг";
-
-      document.getElementById("current-time-display").textContent =
-        now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
-    }
-    updateClock();
-    setInterval(updateClock, 1000);
-
-    // Өвчтөний мэдээлэл шалгах
-    function checkPatientInfo() {
-      if (!currentPatientId) {
-        document.getElementById("main-content").style.display = "none";
-        document.getElementById("register-modal").style.display = "flex";
-      } else {
-        document.getElementById("register-modal").style.display = "none";
-        document.getElementById("main-content").style.display = "block";
-        document.getElementById("patient-name-display").textContent = currentPatientName;
-        document.getElementById("patient-room-display").textContent = "Өрөө: " + (currentPatientRoom || "-");
-      }
-    }
-    setTimeout(checkPatientInfo, 50);
 
     window.switchTab = function(tab) {
       if(tab === 'login') {
@@ -466,15 +480,15 @@
       }
     };
 
-    function saveLoginInfo(id, name, room) {
+    window.saveLoginInfo = function(id, name, room) {
         localStorage.setItem("patientId", id);
         localStorage.setItem("patientName", name);
         localStorage.setItem("patientRoom", room || "");
-        currentPatientId = id;
-        currentPatientName = name;
-        currentPatientRoom = room || "";
-        checkPatientInfo();
-    }
+        window.currentPatientId = id;
+        window.currentPatientName = name;
+        window.currentPatientRoom = room || "";
+        window.checkPatientInfo();
+    };
 
     window.loginPatient = async function() {
       const searchName = document.getElementById("login-name").value.trim().toLowerCase();
@@ -486,35 +500,9 @@
       btn.disabled = true;
 
       try {
-        if (firebaseConfig.apiKey === "YOUR_API_KEY") { throw new Error("Туршилтын горим"); }
-        const q = window._fs.query(window._fs.collection(window._db, "patients"));
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 8000));
-        const qSnap = await Promise.race([window._fs.getDocs(q), timeoutPromise]);
-        
-        let matches = [];
-        qSnap.forEach(doc => {
-            const data = doc.data();
-            if(data.name && data.name.toLowerCase().includes(searchName)) {
-                matches.push({id: doc.id, ...data});
-            }
-        });
-        
-        if (matches.length === 0) {
-            alert("Ийм нэртэй өвчтөн олдсонгүй! Та шинээр бүртгүүлэх хэсгийг сонгоно уу.");
-        } else if (matches.length === 1) {
-            const pt = matches[0];
-            if (confirm(`Та ${pt.room || "-"} өрөөний ${pt.name} мөн үү?`)) { saveLoginInfo(pt.id, pt.name, pt.room); }
-        } else {
-            let promptText = "Ижил нэртэй олон өвчтөн олдлоо. Та аль нь вэ? Доорх дугаараас бичнэ үү:\n";
-            matches.forEach((pt, idx) => { promptText += `${idx+1}. ${pt.name} (${pt.room||"-"} өрөө)\n`; });
-            const selectedIdx = parseInt(prompt(promptText)) - 1;
-            if(!isNaN(selectedIdx) && matches[selectedIdx]) {
-                const pt = matches[selectedIdx]; saveLoginInfo(pt.id, pt.name, pt.room);
-            } else { alert("Буруу сонголт."); }
-        }
-      } catch (e) {
-          if (e.message.includes("Timeout")) { alert("Түр холболт салсан байна, интернэтээ шалгана уу.");
-          } else { alert("Ажилласангүй, интернэт эсвэл Firebase холболтоо шалгаарай."); }
+        await window.searchPatientFirebase(searchName);
+      } catch (err) {
+        alert("Нэвтрэх алдаа: " + err.message);
       } finally {
         btn.innerHTML = oldText;
         btn.disabled = false;
@@ -531,16 +519,11 @@
       btn.disabled = true;
 
       try {
-        if (firebaseConfig.apiKey === "YOUR_API_KEY") { throw new Error("Туршилтын горим"); }
-        const addPromise = window._fs.addDoc(window._fs.collection(db, "patients"), { name, room, birthYear: 1900 });
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Холболт салсан эсвэл бааз үүсээгүй байна")), 5000));
-        const docRef = await Promise.race([addPromise, timeoutPromise]);
-        saveLoginInfo(docRef.id, name, room);
-      } catch (e) {
-        console.log("Local горим:", e.message);
-        alert("Санамж: Firebase холбогдоогүй эсвэл мэдээллийн бааз үүсээгүй байгаа тул туршилтын горимоор хадгаллаа.");
-        saveLoginInfo("demo_" + Date.now(), name, room);
+        await window.registerPatientFirebase(name, room);
+      } catch (err) {
+        alert("Бүртгэх алдаа: " + err.message);
       }
+      
       btn.textContent = "✅ Хадгалах";
       btn.disabled = false;
     };
@@ -552,47 +535,57 @@
       location.reload();
     };
 
-    // Тооцоолол болон UI
     window.getTotalOut = function() {
       return ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga"]
-        .reduce((s, id) => s + (+document.getElementById(id).value || 0), 0);
+        .reduce((s, id) => {
+            const el = document.getElementById(id);
+            return s + (el ? (+el.value || 0) : 0);
+        }, 0);
     };
     
     window.getTotalIn = function() {
       return ["in_tsai", "in_hool", "in_suds"]
-        .reduce((s, id) => s + (+document.getElementById(id).value || 0), 0);
+        .reduce((s, id) => {
+            const el = document.getElementById(id);
+            return s + (el ? (+el.value || 0) : 0);
+        }, 0);
     };
 
     window.calc = function() {
-      const out = window.getTotalOut();
-      const inp = window.getTotalIn();
-      const bal = inp - out;
-      document.getElementById("total-out").textContent = out + " мл";
-      document.getElementById("total-in").textContent = inp + " мл";
-      document.getElementById("balance-display").textContent = (bal >= 0 ? "+" : "") + bal + " мл";
-      
-      const card = document.getElementById("balance-card");
-      if (bal > 0) {
-        card.style.background = "#f0fdf4"; card.style.borderColor = "#86efac";
-        document.getElementById("balance-display").style.color = "#15803d";
-      } else if (bal < 0) {
-        card.style.background = "#fff7ed"; card.style.borderColor = "#fdba74";
-        document.getElementById("balance-display").style.color = "#c2410c";
-      } else {
-        card.style.background = "#f9fafb"; card.style.borderColor = "#e5e7eb";
-        document.getElementById("balance-display").style.color = "#374151";
+      try {
+        const out = window.getTotalOut();
+        const inp = window.getTotalIn();
+        const bal = inp - out;
+        document.getElementById("total-out").textContent = out + " мл";
+        document.getElementById("total-in").textContent = inp + " мл";
+        document.getElementById("balance-display").textContent = (bal >= 0 ? "+" : "") + bal + " мл";
+        
+        const card = document.getElementById("balance-card");
+        if (bal > 0) {
+          card.style.background = "#f0fdf4"; card.style.borderColor = "#86efac";
+          document.getElementById("balance-display").style.color = "#15803d";
+        } else if (bal < 0) {
+          card.style.background = "#fff7ed"; card.style.borderColor = "#fdba74";
+          document.getElementById("balance-display").style.color = "#c2410c";
+        } else {
+          card.style.background = "#f9fafb"; card.style.borderColor = "#e5e7eb";
+          document.getElementById("balance-display").style.color = "#374151";
+        }
+      } catch (err) {
+        alert("Тооцооны алдаа: " + err.message);
       }
     };
 
     window.adj = function(id, delta) {
       const el = document.getElementById(id);
+      if (!el) return;
       const val = Math.max(0, (+el.value || 0) + delta);
       el.value = val;
       window.calc();
     };
 
     window.tempVal = 36.6;
-    window.isTempSkipped = true; // DEFAULT: хэмжээгүй
+    window.isTempSkipped = true;
     
     window.toggleNoTemp = function() {
       window.isTempSkipped = document.getElementById("no-temp-check").checked;
@@ -620,7 +613,10 @@
 
     window.resetForm = function() {
       ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga", "in_tsai", "in_hool", "in_suds"]
-        .forEach(id => document.getElementById(id).value = 0);
+        .forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = 0;
+        });
       
       window.tempVal = 36.6;
       document.getElementById("temp-display").textContent = "36.6";
@@ -630,80 +626,154 @@
       window.toggleNoTemp();
       
       window.calc();
+      setInitialDateTime();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     window.saveRecord = async function () {
-      if (!currentPatientId) { alert("Өвчтөн олдсонгүй!"); return; }
-
-      const nowTime = new Date();
-      const timeStr = nowTime.getHours().toString().padStart(2, '0') + ":" + nowTime.getMinutes().toString().padStart(2, '0');
-
-      const record = {
-        patientId: currentPatientId,
-        patientName: currentPatientName,
-        date: new Date().toISOString().split("T")[0],
-        time: timeStr,
-        out_shed: +document.getElementById("out_shed").value,
-        out_davs: +document.getElementById("out_davs").value,
-        out_bur_b: +document.getElementById("out_bur_b").value,
-        out_bur_z: +document.getElementById("out_bur_z").value,
-        out_sharkh: +document.getElementById("out_sharkh").value,
-        out_utga: +document.getElementById("out_utga").value,
-        in_tsai: +document.getElementById("in_tsai").value,
-        in_hool: +document.getElementById("in_hool").value,
-        in_suds: +document.getElementById("in_suds").value,
-        temp: window.isTempSkipped ? null : +document.getElementById("temp-display").textContent,
-        totalOut: window.getTotalOut(),
-        totalIn: window.getTotalIn(),
-        balance: window.getTotalIn() - window.getTotalOut(),
-        savedAt: new Date().toISOString()
-      };
-
-      const btn = document.getElementById("main-save-btn");
-      const oldBtnText = btn.innerHTML;
-      btn.innerHTML = "Хадагалж байна⏳...";
-      btn.disabled = true;
-      btn.style.opacity = "0.7";
-
       try {
-        if (firebaseConfig.apiKey === "YOUR_API_KEY") { throw new Error("Туршилтын горим"); }
-        const addPromise = window._fs.addDoc(window._fs.collection(window._db, "fluid_records"), record);
-        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 8000));
-        await Promise.race([addPromise, timeoutPromise]);
-        
-        document.getElementById("success-msg").style.display = "block";
-        setTimeout(() => {
-          document.getElementById("success-msg").style.display = "none";
-          window.resetForm();
-        }, 2500);
+        if (!window.currentPatientId) { alert("Өвчтөн олдсонгүй (Хадгалагдсан мэдээлэл уншигдсангүй)!"); return; }
 
-      } catch (e) {
-        if (e.message.includes("Timeout")) {
-          alert("Мэдээллийн сантай холбогдож чадсангүй.\nFirebase үүсгэсэн болон интернэтээ шалгана уу.");
-        } else if (e.code === "permission-denied") {
-          alert("Firebase Rules хаалттай байна!\nТа 'Firebase Console -> Firestore Database -> Rules' хэсэгт орж 'allow read, write: if true;' болгож өөрчилнө үү!");
-        } else {
-          console.log("Одоогоор туршилтын горимоор ажиллаж байна.", e);
+        let dateStr = document.getElementById("record-date").value;
+        let timeStr = document.getElementById("record-time").value;
+        
+        if (!dateStr || !timeStr) {
+           alert("Огноо болон цагийг заавал сонгоно уу!");
+           return;
+        }
+
+        const out_shed = document.getElementById("out_shed") ? +document.getElementById("out_shed").value || 0 : 0;
+        const out_davs = document.getElementById("out_davs") ? +document.getElementById("out_davs").value || 0 : 0;
+        const out_bur_b = document.getElementById("out_bur_b") ? +document.getElementById("out_bur_b").value || 0 : 0;
+        const out_bur_z = document.getElementById("out_bur_z") ? +document.getElementById("out_bur_z").value || 0 : 0;
+        const out_sharkh = document.getElementById("out_sharkh") ? +document.getElementById("out_sharkh").value || 0 : 0;
+        const out_utga = document.getElementById("out_utga") ? +document.getElementById("out_utga").value || 0 : 0;
+        
+        const in_tsai = document.getElementById("in_tsai") ? +document.getElementById("in_tsai").value || 0 : 0;
+        const in_hool = document.getElementById("in_hool") ? +document.getElementById("in_hool").value || 0 : 0;
+        const in_suds = document.getElementById("in_suds") ? +document.getElementById("in_suds").value || 0 : 0;
+
+        let tempValue = null;
+        if (!window.isTempSkipped) {
+           tempValue = document.getElementById("temp-display") ? (+document.getElementById("temp-display").textContent || 36.6) : 36.6;
+        }
+
+        const totalOut = window.getTotalOut();
+        const totalIn = window.getTotalIn();
+        const balance = totalIn - totalOut;
+
+        const record = {
+          patientId: window.currentPatientId,
+          patientName: window.currentPatientName,
+          date: dateStr,
+          time: timeStr,
+          out_shed, out_davs, out_bur_b, out_bur_z, out_sharkh, out_utga,
+          in_tsai, in_hool, in_suds,
+          temp: tempValue,
+          totalOut,
+          totalIn,
+          balance,
+          savedAt: new Date().toISOString()
+        };
+
+        const btn = document.getElementById("main-save-btn");
+        const oldBtnText = btn.innerHTML;
+        btn.innerHTML = "Хадагалж байна⏳...";
+        btn.disabled = true;
+        btn.style.opacity = "0.7";
+
+        try {
+          // Энд Firebase лүү илгээх UI function-ийг дуудна
+          await window.submitFirebaseRecord(record);
+          
           document.getElementById("success-msg").style.display = "block";
           setTimeout(() => {
             document.getElementById("success-msg").style.display = "none";
             window.resetForm();
           }, 2500);
+        } catch(apiErr) {
+             alert("Firebase руу хадгалах үед: " + apiErr.message);
+        } finally {
+          btn.innerHTML = oldBtnText;
+          btn.disabled = false;
+          btn.style.opacity = "1";
         }
-      } finally {
-        btn.innerHTML = oldBtnText;
-        btn.disabled = false;
-        btn.style.opacity = "1";
+      } catch (err) {
+        alert("Мэдээлэл цуглуулах үед алдаа: " + err.message);
       }
     };
 
-    // Анх уншигдахад функцууд ачаалах
-    setTimeout(() => {
-        window.calc();
-        window.toggleNoTemp();
-    }, 100);
+    // Ачаалласны дараа утгуудыг тогтоох
+    window.checkPatientInfo();
+    window.calc();
+    window.toggleNoTemp();
+  </script>
 
+  <!-- FIREBASE БОЛОХ ХЭСЭГ (Далд ажиллагч) -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyBZ_k96ZmOFhzFsPFLMJQ9PpLrlfFfSAtc",
+      authDomain: "emneleg-project.firebaseapp.com",
+      projectId: "emneleg-project",
+      storageBucket: "emneleg-project.firebasestorage.app",
+      messagingSenderId: "747517203584",
+      appId: "1:747517203584:web:7f9c5db0fa183ff630c265",
+      measurementId: "G-RV3LS55CQE"
+    };
+
+    try {
+      const app = initializeApp(firebaseConfig);
+      const db = getFirestore(app);
+
+      window.submitFirebaseRecord = async function(record) {
+        const addPromise = addDoc(collection(db, "fluid_records"), record);
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 8000));
+        await Promise.race([addPromise, timeoutPromise]);
+      };
+
+      window.searchPatientFirebase = async function(searchName) {
+        const q = query(collection(db, "patients"));
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 8000));
+        const qSnap = await Promise.race([getDocs(q), timeoutPromise]);
+        
+        let matches = [];
+        qSnap.forEach(doc => {
+            const data = doc.data();
+            if(data.name && data.name.toLowerCase().includes(searchName)) {
+                matches.push({id: doc.id, ...data});
+            }
+        });
+        
+        if (matches.length === 0) {
+            alert("Ийм нэртэй өвчтөн олдсонгүй! Та шинээр бүртгүүлэх хэсгийг сонгоно уу.");
+        } else if (matches.length === 1) {
+            const pt = matches[0];
+            if (confirm(`Та ${pt.room || "-"} өрөөний ${pt.name} мөн үү?`)) { window.saveLoginInfo(pt.id, pt.name, pt.room); }
+        } else {
+            let promptText = "Ижил нэртэй олон өвчтөн олдлоо. Та аль нь вэ? Доорх дугаараас бичнэ үү:\n";
+            matches.forEach((pt, idx) => { promptText += `${idx+1}. ${pt.name} (${pt.room||"-"} өрөө)\n`; });
+            const userInp = prompt(promptText);
+            if (!userInp) return;
+            const selectedIdx = parseInt(userInp) - 1;
+            if(!isNaN(selectedIdx) && matches[selectedIdx]) {
+                const pt = matches[selectedIdx]; window.saveLoginInfo(pt.id, pt.name, pt.room);
+            } else { alert("Буруу сонголт."); }
+        }
+      };
+
+      window.registerPatientFirebase = async function(name, room) {
+        const addPromise = addDoc(collection(db, "patients"), { name, room, birthYear: 1900 });
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Холболт салсан эсвэл бааз үүсээгүй байна")), 5000));
+        const docRef = await Promise.race([addPromise, timeoutPromise]);
+        window.saveLoginInfo(docRef.id, name, room);
+      };
+
+    } catch (e) {
+      alert("Firebase Initialization Алдаа: " + e.message);
+    }
   </script>
 </body>
 </html>

@@ -237,6 +237,7 @@
           <thead>
             <tr>
               <th style="text-align:left">Өвчтөн</th>
+              <th>Цаг</th>
               <th>Шээдэг сүвний гуурсаар</th>
               <th>Давсагны гуурсаар</th>
               <th>Баруун бөөрний гуурсаар</th>
@@ -249,7 +250,6 @@
               <th class="text-green-600">Нийт орсон</th>
               <th>Баланс</th>
               <th>Халуун</th>
-              <th>Бүртгэл</th>
             </tr>
           </thead>
           <tbody id="table-body">
@@ -291,25 +291,6 @@
     </div>
   </div>
 
-  <!-- QR Modal -->
-  <div class="modal-bg" id="qr-modal">
-    <div class="modal text-center">
-      <h2 class="text-xl font-bold text-gray-800 mb-2">📱 Өвчтөний линк болон QR</h2>
-      <p class="text-blue-600 font-bold text-lg mb-4" id="qr-pt-name"></p>
-      <div id="qrcode"
-        class="flex justify-center mb-4 p-4 bg-white border-2 border-gray-100 rounded-xl inline-block mx-auto"></div>
-      <input type="text" id="qr-link"
-        class="w-full p-3 border-2 border-gray-200 rounded-xl mb-4 text-center text-sm font-semibold text-gray-600 bg-gray-50 focus:outline-none"
-        readonly>
-      <div class="flex gap-3">
-        <button onclick="copyLink()"
-          class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl text-base transition hover:bg-blue-700">📋
-          Хуулах</button>
-        <button onclick="closeQrModal()"
-          class="flex-1 bg-gray-200 text-gray-700 font-bold py-3 rounded-xl text-base transition hover:bg-gray-300">Хаах</button>
-      </div>
-    </div>
-  </div>
 
   <!-- SheetJS for Excel export -->
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -365,24 +346,18 @@
           records[r.patientId].push(r);
         });
 
-        // Нэгтгэл тооцох
+        // Цагаар задалж тооцох
         const rows = [];
         for (const [ptId, pt] of Object.entries(patients)) {
           const recs = records[ptId] || [];
           if (recs.length === 0) {
             rows.push({ pt, ptId, empty: true });
           } else {
-            const agg = {
-              out_shed: 0, out_davs: 0, out_bur_b: 0, out_bur_z: 0, out_sharkh: 0, out_utga: 0,
-              in_tsai: 0, in_hool: 0, in_suds: 0, totalOut: 0, totalIn: 0, balance: 0, temps: []
-            };
+            // Цагаар нь эрэмбэлэх
+            recs.sort((a, b) => (a.time || "").localeCompare(b.time || ""));
             recs.forEach(r => {
-              ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga",
-                "in_tsai", "in_hool", "in_suds", "totalOut", "totalIn", "balance"].forEach(k => agg[k] += (r[k] || 0));
-              if (r.temp) agg.temps.push(r.temp);
+              rows.push({ pt, ptId, r, empty: false });
             });
-            agg.maxTemp = agg.temps.length ? Math.max(...agg.temps) : null;
-            rows.push({ pt, ptId, agg, count: recs.length });
           }
         }
 
@@ -404,52 +379,18 @@
       try {
         const docRef = await addDoc(collection(db, "patients"), { name, birthYear: +year, room });
         closeModal();
-        // alert("✅ Өвчтөн нэмэгдлээ!");
         loadData();
-        showQrModal(docRef.id, name);
       } catch (e) {
         alert("Алдаа: " + e.message);
       }
     };
 
-    window.showQrModal = function (id, name) {
-      document.getElementById("qr-modal").classList.add("show");
-      document.getElementById("qr-pt-name").textContent = name;
-
-      // Create absolute URL based on current host path
-      let path = window.location.pathname;
-      if (path.endsWith("dashboard.html")) {
-        path = path.replace("dashboard.html", "patient.html");
-      } else {
-        path = path + "/patient.html"; // fallback
-      }
-      const link = window.location.origin + path + "?id=" + id;
-
-      document.getElementById("qr-link").value = link;
-      document.getElementById("qrcode").innerHTML = "";
-      new QRCode(document.getElementById("qrcode"), {
-        text: link,
-        width: 200,
-        height: 200,
-        colorDark: "#000000",
-        colorLight: "#ffffff",
-        correctLevel: QRCode.CorrectLevel.H
-      });
-    }
-
-    window.closeQrModal = function () {
-      document.getElementById("qr-modal").classList.remove("show");
-    }
-
-    window.copyLink = function () {
-      const linkObj = document.getElementById("qr-link");
-      linkObj.select();
-      document.execCommand("copy");
-      alert("✅ Линк амжилттай хуулагдлаа!");
-    }
-
     // Эхлүүлэх
-    const today = new Date().toISOString().split("T")[0];
+    const localNow = new Date();
+    const lY = localNow.getFullYear();
+    const lM = String(localNow.getMonth() + 1).padStart(2, '0');
+    const lD = String(localNow.getDate()).padStart(2, '0');
+    const today = `${lY}-${lM}-${lD}`;
     document.getElementById("date-filter").value = today;
     loadData();
   </script>
@@ -466,56 +407,48 @@
         tbody.innerHTML = '<tr><td colspan="15" class="text-center text-gray-400 py-12">Өгөгдөл байхгүй</td></tr>';
         return;
       }
-      tbody.innerHTML = rows.map(r => {
-        if (r.empty) {
+      tbody.innerHTML = rows.map(item => {
+        if (item.empty) {
           return `<tr>
-        <td class="text-left font-semibold">${r.pt.name}<br><span class="text-xs text-gray-400">${r.pt.room || ''}</span></td>
-        <td colspan="13" class="text-gray-300 italic">— бүртгэл ороогүй —</td>
-        <td>
-          <span class="text-xs text-orange-500 font-semibold mb-1 block">0 удаа</span>
-          <button onclick="showQrModal('${r.ptId}', '${r.pt.name.replace(/'/g, "\\'")}')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs py-1.5 px-3 rounded-lg font-bold border border-gray-200">QR/Link</button>
-        </td>
+        <td class="text-left font-semibold">${item.pt.name}<br><span class="text-xs text-gray-400">${item.pt.room || ''}</span></td>
+        <td class="text-center text-gray-400">—</td>
+        <td colspan="12" class="text-gray-300 italic">— бүртгэл ороогүй —</td>
       </tr>`;
         }
-        const a = r.agg;
-        const balClass = a.balance > 0 ? "bal-pos" : a.balance < 0 ? "bal-neg" : "bal-zero";
-        const balBadge = a.balance > 0
-          ? `<span class="badge-pos">+${a.balance}</span>`
-          : a.balance < 0
-            ? `<span class="badge-neg">${a.balance}</span>`
+        const r = item.r;
+        const balBadge = r.balance > 0
+          ? `<span class="badge-pos">+${r.balance}</span>`
+          : r.balance < 0
+            ? `<span class="badge-neg">${r.balance}</span>`
             : `<span style="color:#6b7280;font-weight:700">0</span>`;
-        const tempStr = a.maxTemp
-          ? `<span class="${a.maxTemp >= 38 ? 'temp-hot' : 'temp-norm'}">${a.maxTemp.toFixed(1)}°</span>`
-          : `<span class="text-xs text-gray-400 font-bold">Хэмжээгүй</span>`;
+        const tempStr = r.temp && r.temp > 0
+          ? `<span class="${r.temp >= 38 ? 'temp-hot' : 'temp-norm'}">${Number(r.temp).toFixed(1)}°</span>`
+          : `<span class="text-xs text-gray-400 font-bold">Халуун мэдээлэл оруулаагүй</span>`;
         return `<tr class="detail-row">
-      <td class="text-left"><span class="font-bold">${r.pt.name}</span><br><span class="text-xs text-gray-400">${r.pt.room || ''}</span></td>
-      <td>${a.out_shed || 0}</td>
-      <td>${a.out_davs || 0}</td>
-      <td>${a.out_bur_b || 0}</td>
-      <td>${a.out_bur_z || 0}</td>
-      <td>${a.out_sharkh || 0}</td>
-      <td>${a.out_utga || 0}</td>
-      <td class="font-bold text-red-600">${a.totalOut}</td>
-      <td>${a.in_tsai || 0}</td>
-      <td>${a.in_hool || 0}</td>
-      <td>${a.in_suds || 0}</td>
-      <td class="font-bold text-green-600">${a.totalIn}</td>
+      <td class="text-left"><span class="font-bold">${item.pt.name}</span><br><span class="text-xs text-gray-400">${item.pt.room || ''}</span></td>
+      <td class="font-bold text-gray-700">${r.time || '-'}</td>
+      <td>${r.out_shed || 0}</td>
+      <td>${r.out_davs || 0}</td>
+      <td>${r.out_bur_b || 0}</td>
+      <td>${r.out_bur_z || 0}</td>
+      <td>${r.out_sharkh || 0}</td>
+      <td>${r.out_utga || 0}</td>
+      <td class="font-bold text-red-600">${r.totalOut}</td>
+      <td>${r.in_tsai || 0}</td>
+      <td>${r.in_suds || 0}</td>
+      <td class="font-bold text-green-600">${r.totalIn}</td>
       <td>${balBadge}</td>
       <td>${tempStr}</td>
-      <td class="text-center">
-        <span class="text-blue-600 font-bold text-sm block mb-1">${r.count} удаа</span>
-        <button onclick="showQrModal('${r.ptId}', '${r.pt.name.replace(/'/g, "\\'")}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs py-1.5 px-3 rounded-lg font-bold border border-blue-200 transition">QR/Link</button>
-      </td>
     </tr>`;
       }).join("");
     }
 
     function updateStats(rows) {
-      const total = rows.length;
-      const recorded = rows.filter(r => !r.empty).length;
-      const neg = rows.filter(r => !r.empty && r.agg.balance < 0).length;
-      const fever = rows.filter(r => !r.empty && r.agg.maxTemp && r.agg.maxTemp >= 38).length;
-      document.getElementById("stat-total").textContent = total;
+      const uniquePatients = new Set(rows.map(r => r.ptId)).size;
+      const recorded = new Set(rows.filter(r => !r.empty).map(r => r.ptId)).size;
+      const neg = rows.filter(r => !r.empty && r.r.balance < 0).length;
+      const fever = rows.filter(r => !r.empty && r.r.temp && r.r.temp >= 38).length;
+      document.getElementById("stat-total").textContent = uniquePatients;
       document.getElementById("stat-recorded").textContent = recorded;
       document.getElementById("stat-neg").textContent = neg;
       document.getElementById("stat-fever").textContent = fever;
@@ -531,20 +464,20 @@
       if (!data.length) { alert("Гаргах өгөгдөл байхгүй."); return; }
 
       const rows = [
-        ["Нэр", "Өрөө", "Шэдэх сув", "Давсаг", "Б.Бүүр", "З.Бүүр", "Шарх", "Утган",
-          "Нийт гарсан", "Бор цай", "Хоол", "Судс", "Нийт орсон", "Баланс", "Хамгийн их халуун", "Бүртгэлийн тоо"]
+        ["Нэр", "Өрөө", "Огноо/Цаг", "Шэдэх сувШээдэг сүвний гуурсаар", "Давсагны гуурсаар", "Баруун бөөрний гуурсаар", "Зүүн бөөрний гуурсаар", "Шархны хөндийн гуурсаар", "Өтгөнөөр гарсан",
+          "Нийт гарсан", "Уусан шингэн зүйл(ус, цай, шингэн хоол)", "Судсаар орсон шингэн", "Нийт орсон", "Баланс", "Халуун"]
       ];
 
-      data.forEach(r => {
-        if (r.empty) {
-          rows.push([r.pt.name, r.pt.room || "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "0"]);
+      data.forEach(item => {
+        if (item.empty) {
+          rows.push([item.pt.name, item.pt.room || "", date, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ""]);
         } else {
-          const a = r.agg;
+          const r = item.r;
           rows.push([
-            r.pt.name, r.pt.room || "",
-            a.out_shed, a.out_davs, a.out_bur_b, a.out_bur_z, a.out_sharkh, a.out_utga, a.totalOut,
-            a.in_tsai, a.in_hool, a.in_suds, a.totalIn,
-            a.balance, a.maxTemp ? a.maxTemp.toFixed(1) : "", r.count
+            item.pt.name, item.pt.room || "", `${date} ${r.time || ''}`,
+            r.out_shed, r.out_davs, r.out_bur_b, r.out_bur_z, r.out_sharkh, r.out_utga, r.totalOut,
+            r.in_tsai, r.in_suds, r.totalIn,
+            r.balance, r.temp && r.temp > 0 ? r.temp.toFixed(1) : "Хэмжээгүй"
           ]);
         }
       });
