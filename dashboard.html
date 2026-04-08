@@ -1,338 +1,504 @@
 <!DOCTYPE html>
 <html lang="mn">
+
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Сувилагчийн Dashboard</title>
-<script src="https://cdn.tailwindcss.com"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<style>
-  body { font-family: 'Segoe UI', Arial, sans-serif; background: #f3f4f6; }
-  .card { background: white; border-radius: 16px; padding: 20px; box-shadow: 0 1px 4px rgba(0,0,0,0.07); }
-  table { border-collapse: collapse; width: 100%; }
-  th { background: #f8fafc; font-weight: 700; font-size: 0.82rem; color: #64748b; padding: 10px 12px; text-align: center; border-bottom: 2px solid #e2e8f0; position: sticky; top: 0; }
-  td { padding: 10px 12px; text-align: center; border-bottom: 1px solid #f1f5f9; font-size: 0.92rem; }
-  tr:hover td { background: #f8fafc; }
-  .bal-pos { color: #15803d; font-weight: 700; }
-  .bal-neg { color: #dc2626; font-weight: 700; }
-  .bal-zero { color: #6b7280; font-weight: 700; }
-  .badge-pos { background: #dcfce7; color: #166534; padding: 3px 10px; border-radius: 20px; font-size: 0.82rem; font-weight: 600; }
-  .badge-neg { background: #fee2e2; color: #991b1b; padding: 3px 10px; border-radius: 20px; font-size: 0.82rem; font-weight: 600; }
-  .export-btn { background: #16a34a; color: white; border: none; padding: 12px 24px; border-radius: 12px; font-size: 1rem; font-weight: 700; cursor: pointer; }
-  .export-btn:hover { background: #15803d; }
-  .add-pt-btn { background: #2563eb; color: white; border: none; padding: 10px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-  .filter-btn { padding: 8px 16px; border-radius: 10px; border: 2px solid #e5e7eb; background: white; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all .15s; }
-  .filter-btn.active { background: #2563eb; color: white; border-color: #2563eb; }
-  .modal-bg { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.45); z-index:50; align-items:center; justify-content:center; }
-  .modal-bg.show { display:flex; }
-  .modal { background:white; border-radius:20px; padding:28px; width:90%; max-width:480px; }
-  .form-group { margin-bottom:16px; }
-  .form-group label { display:block; font-weight:600; color:#374151; margin-bottom:6px; font-size:0.95rem; }
-  .form-group input, .form-group select { width:100%; padding:12px 14px; border:2px solid #e5e7eb; border-radius:10px; font-size:1rem; }
-  .form-group input:focus, .form-group select:focus { outline:none; border-color:#2563eb; }
-  .temp-hot { color: #dc2626; font-weight: 700; }
-  .temp-norm { color: #374151; }
-  .detail-row { cursor: pointer; }
-  .detail-row:hover td { background: #eff6ff; }
-</style>
-</head>
-<body>
-
-<div class="max-w-7xl mx-auto px-4 py-6">
-
-  <!-- Header -->
-  <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-    <div>
-      <h1 class="text-2xl font-black text-gray-800">🏥 Сувилагчийн dashboard</h1>
-      <p class="text-gray-500" id="today-label"></p>
-    </div>
-    <div class="flex gap-3 flex-wrap">
-      <input type="date" id="date-filter" class="border-2 border-gray-200 rounded-xl px-4 py-2 text-base font-semibold" onchange="loadData()">
-      <button class="add-pt-btn" onclick="showAddModal()">+ Өвчтөн нэмэх</button>
-      <button class="export-btn" onclick="exportExcel()">📥 Excel татах</button>
-    </div>
-  </div>
-
-  <!-- Статистик -->
-  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
-    <div class="card text-center">
-      <p class="text-gray-400 text-sm font-semibold mb-1">Нийт өвчтөн</p>
-      <p class="text-3xl font-black text-gray-800" id="stat-total">—</p>
-    </div>
-    <div class="card text-center">
-      <p class="text-gray-400 text-sm font-semibold mb-1">Бүртгэгдсэн</p>
-      <p class="text-3xl font-black text-blue-600" id="stat-recorded">—</p>
-    </div>
-    <div class="card text-center">
-      <p class="text-gray-400 text-sm font-semibold mb-1">Хасах баланстай</p>
-      <p class="text-3xl font-black text-red-600" id="stat-neg">—</p>
-    </div>
-    <div class="card text-center">
-      <p class="text-gray-400 text-sm font-semibold mb-1">Халуун 38°+ </p>
-      <p class="text-3xl font-black text-orange-600" id="stat-fever">—</p>
-    </div>
-  </div>
-
-  <!-- Хүснэгт -->
-  <div class="card overflow-hidden">
-    <div class="overflow-x-auto">
-      <table id="main-table">
-        <thead>
-          <tr>
-            <th style="text-align:left">Өвчтөн</th>
-            <th>Шэдэх сув</th>
-            <th>Давсаг</th>
-            <th>Б.Бүүр</th>
-            <th>З.Бүүр</th>
-            <th>Шарх</th>
-            <th>Утган</th>
-            <th class="text-red-600">Нийт гарсан</th>
-            <th>Бор цай</th>
-            <th>Хоол</th>
-            <th>Судс</th>
-            <th class="text-green-600">Нийт орсон</th>
-            <th>Баланс</th>
-            <th>Халуун</th>
-            <th>Бүртгэл</th>
-          </tr>
-        </thead>
-        <tbody id="table-body">
-          <tr><td colspan="15" class="text-center text-gray-400 py-12 text-lg">Уншиж байна...</td></tr>
-        </tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- Өвчтөн нэмэх modal -->
-<div class="modal-bg" id="add-modal">
-  <div class="modal">
-    <h2 class="text-xl font-bold text-gray-800 mb-5">👤 Шинэ өвчтөн нэмэх</h2>
-    <div class="form-group">
-      <label>Овог</label>
-      <input type="text" id="pt-lastname" placeholder="Жишээ: Батаа">
-    </div>
-    <div class="form-group">
-      <label>Нэр</label>
-      <input type="text" id="pt-firstname" placeholder="Жишээ: Дорж">
-    </div>
-    <div class="form-group">
-      <label>Төрсөн он</label>
-      <input type="number" id="pt-year" placeholder="1950" min="1920" max="2010">
-    </div>
-    <div class="form-group">
-      <label>Өрөө / Ор дугаар</label>
-      <input type="text" id="pt-room" placeholder="Жишээ: 203-А">
-    </div>
-    <div class="flex gap-3 mt-6">
-      <button onclick="savePatient()" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl text-base cursor-pointer border-none">Хадгалах</button>
-      <button onclick="closeModal()" class="flex-1 bg-gray-100 text-gray-700 font-bold py-3 rounded-xl text-base cursor-pointer border-none">Болих</button>
-    </div>
-  </div>
-</div>
-
-<!-- QR Modal -->
-<div class="modal-bg" id="qr-modal">
-  <div class="modal text-center">
-    <h2 class="text-xl font-bold text-gray-800 mb-2">📱 Өвчтөний линк болон QR</h2>
-    <p class="text-blue-600 font-bold text-lg mb-4" id="qr-pt-name"></p>
-    <div id="qrcode" class="flex justify-center mb-4 p-4 bg-white border-2 border-gray-100 rounded-xl inline-block mx-auto"></div>
-    <input type="text" id="qr-link" class="w-full p-3 border-2 border-gray-200 rounded-xl mb-4 text-center text-sm font-semibold text-gray-600 bg-gray-50 focus:outline-none" readonly>
-    <div class="flex gap-3">
-      <button onclick="copyLink()" class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl text-base transition hover:bg-blue-700">📋 Хуулах</button>
-      <button onclick="closeQrModal()" class="flex-1 bg-gray-200 text-gray-700 font-bold py-3 rounded-xl text-base transition hover:bg-gray-300">Хаах</button>
-    </div>
-  </div>
-</div>
-
-<!-- SheetJS for Excel export -->
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-
-<!-- Firebase -->
-<script type="module">
-import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
-import { getFirestore, collection, addDoc, getDocs, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
-
-// ⚠️ patient.html-тэй ижил Firebase тохиргоо оруулна уу
-const firebaseConfig = {
-  apiKey: "AIzaSyBZ_k96ZmOFhzFsPFLMJQ9PpLrlfFfSAtc",
-  authDomain: "emneleg-project.firebaseapp.com",
-  projectId: "emneleg-project",
-  storageBucket: "emneleg-project.firebasestorage.app",
-  messagingSenderId: "747517203584",
-  appId: "1:747517203584:web:7f9c5db0fa183ff630c265",
-  measurementId: "G-RV3LS55CQE"
-};
-
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
-
-// Глобал хэрэглэхийн тулд
-window._db = db;
-window._col = collection;
-window._add = addDoc;
-window._get = getDocs;
-window._qry = query;
-window._whr = where;
-window._ord = orderBy;
-
-// Өгөгдөл татах
-window.loadData = async function() {
-  const date = document.getElementById("date-filter").value;
-  if (!date) return;
-
-  try {
-    // Өвчтөн татах
-    const ptSnap = await getDocs(collection(db, "patients"));
-    const patients = {};
-    ptSnap.forEach(d => { patients[d.id] = d.data(); });
-
-    // Тэрхүү өдрийн бүртгэл татах
-    const rSnap = await getDocs(query(
-      collection(db, "fluid_records"),
-      where("date", "==", date)
-    ));
-    const records = {};
-    rSnap.forEach(d => {
-      const r = d.data();
-      if (!records[r.patientId]) records[r.patientId] = [];
-      records[r.patientId].push(r);
-    });
-
-    // Нэгтгэл тооцох
-    const rows = [];
-    for (const [ptId, pt] of Object.entries(patients)) {
-      const recs = records[ptId] || [];
-      if (recs.length === 0) {
-        rows.push({ pt, ptId, empty: true });
-      } else {
-        const agg = {
-          out_shed:0, out_davs:0, out_bur_b:0, out_bur_z:0, out_sharkh:0, out_utga:0,
-          in_tsai:0, in_hool:0, in_suds:0, totalOut:0, totalIn:0, balance:0, temps:[]
-        };
-        recs.forEach(r => {
-          ["out_shed","out_davs","out_bur_b","out_bur_z","out_sharkh","out_utga",
-           "in_tsai","in_hool","in_suds","totalOut","totalIn","balance"].forEach(k => agg[k] += (r[k]||0));
-          if (r.temp) agg.temps.push(r.temp);
-        });
-        agg.maxTemp = agg.temps.length ? Math.max(...agg.temps) : null;
-        rows.push({ pt, ptId, agg, count: recs.length });
-      }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Сувилагчийн Dashboard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+      background: #f3f4f6;
     }
 
-    // Хүснэгт дүүргэх
-    renderTable(rows);
-    updateStats(rows);
-    window._tableData = rows;
-  } catch(e) {
-    document.getElementById("table-body").innerHTML =
-      '<tr><td colspan="15" class="text-center text-red-500 py-8">Firebase холбогдоогүй байна. Тохиргоогоо шалгана уу.</td></tr>';
-  }
-};
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 20px;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.07);
+    }
 
-window.savePatient = async function() {
-  const name = (document.getElementById("pt-lastname").value + " " + document.getElementById("pt-firstname").value).trim();
-  const year = document.getElementById("pt-year").value;
-  const room = document.getElementById("pt-room").value;
-  if (!name || !year) { alert("Нэр болон төрсөн оныг заавал оруулна уу!"); return; }
-  try {
-    const docRef = await addDoc(collection(db, "patients"), { name, birthYear: +year, room });
-    closeModal();
-    // alert("✅ Өвчтөн нэмэгдлээ!");
+    table {
+      border-collapse: collapse;
+      width: 100%;
+    }
+
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      font-size: 0.82rem;
+      color: #64748b;
+      padding: 10px 12px;
+      text-align: center;
+      border-bottom: 2px solid #e2e8f0;
+      position: sticky;
+      top: 0;
+    }
+
+    td {
+      padding: 10px 12px;
+      text-align: center;
+      border-bottom: 1px solid #f1f5f9;
+      font-size: 0.92rem;
+    }
+
+    tr:hover td {
+      background: #f8fafc;
+    }
+
+    .bal-pos {
+      color: #15803d;
+      font-weight: 700;
+    }
+
+    .bal-neg {
+      color: #dc2626;
+      font-weight: 700;
+    }
+
+    .bal-zero {
+      color: #6b7280;
+      font-weight: 700;
+    }
+
+    .badge-pos {
+      background: #dcfce7;
+      color: #166534;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .badge-neg {
+      background: #fee2e2;
+      color: #991b1b;
+      padding: 3px 10px;
+      border-radius: 20px;
+      font-size: 0.82rem;
+      font-weight: 600;
+    }
+
+    .export-btn {
+      background: #16a34a;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 12px;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .export-btn:hover {
+      background: #15803d;
+    }
+
+    .add-pt-btn {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .filter-btn {
+      padding: 8px 16px;
+      border-radius: 10px;
+      border: 2px solid #e5e7eb;
+      background: white;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .filter-btn.active {
+      background: #2563eb;
+      color: white;
+      border-color: #2563eb;
+    }
+
+    .modal-bg {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      z-index: 50;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-bg.show {
+      display: flex;
+    }
+
+    .modal {
+      background: white;
+      border-radius: 20px;
+      padding: 28px;
+      width: 90%;
+      max-width: 480px;
+    }
+
+    .form-group {
+      margin-bottom: 16px;
+    }
+
+    .form-group label {
+      display: block;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      padding: 12px 14px;
+      border: 2px solid #e5e7eb;
+      border-radius: 10px;
+      font-size: 1rem;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #2563eb;
+    }
+
+    .temp-hot {
+      color: #dc2626;
+      font-weight: 700;
+    }
+
+    .temp-norm {
+      color: #374151;
+    }
+
+    .detail-row {
+      cursor: pointer;
+    }
+
+    .detail-row:hover td {
+      background: #eff6ff;
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="max-w-7xl mx-auto px-4 py-6">
+
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+      <div>
+        <h1 class="text-2xl font-black text-gray-800">🏥 Сувилагчийн dashboard</h1>
+        <p class="text-gray-500" id="today-label"></p>
+      </div>
+      <div class="flex gap-3 flex-wrap">
+        <input type="date" id="date-filter"
+          class="border-2 border-gray-200 rounded-xl px-4 py-2 text-base font-semibold" onchange="loadData()">
+        <button class="add-pt-btn" onclick="showAddModal()">+ Өвчтөн нэмэх</button>
+        <button class="export-btn" onclick="exportExcel()">📥 Excel татах</button>
+      </div>
+    </div>
+
+    <!-- Статистик -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+      <div class="card text-center">
+        <p class="text-gray-400 text-sm font-semibold mb-1">Нийт өвчтөн</p>
+        <p class="text-3xl font-black text-gray-800" id="stat-total">—</p>
+      </div>
+      <div class="card text-center">
+        <p class="text-gray-400 text-sm font-semibold mb-1">Бүртгэгдсэн</p>
+        <p class="text-3xl font-black text-blue-600" id="stat-recorded">—</p>
+      </div>
+      <div class="card text-center">
+        <p class="text-gray-400 text-sm font-semibold mb-1">Хасах баланстай</p>
+        <p class="text-3xl font-black text-red-600" id="stat-neg">—</p>
+      </div>
+      <div class="card text-center">
+        <p class="text-gray-400 text-sm font-semibold mb-1">Халуун 38°+ </p>
+        <p class="text-3xl font-black text-orange-600" id="stat-fever">—</p>
+      </div>
+    </div>
+
+    <!-- Хүснэгт -->
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table id="main-table">
+          <thead>
+            <tr>
+              <th style="text-align:left">Өвчтөн</th>
+              <th>Шээдэг сүвний гуурсаар</th>
+              <th>Давсагны гуурсаар</th>
+              <th>Баруун бөөрний гуурсаар</th>
+              <th>Зүүн бөөрний гуурсаар</th>
+              <th>Шархны хөндийн гуурсаар</th>
+              <th>Өтгөнөөр гарсан</th>
+              <th class="text-red-600">Нийт гарсан</th>
+              <th>Уусан шингэн</th>
+              <th>Судсаар орсон шингэн</th>
+              <th class="text-green-600">Нийт орсон</th>
+              <th>Баланс</th>
+              <th>Халуун</th>
+              <th>Бүртгэл</th>
+            </tr>
+          </thead>
+          <tbody id="table-body">
+            <tr>
+              <td colspan="15" class="text-center text-gray-400 py-12 text-lg">Уншиж байна...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Өвчтөн нэмэх modal -->
+  <div class="modal-bg" id="add-modal">
+    <div class="modal">
+      <h2 class="text-xl font-bold text-gray-800 mb-5">👤 Шинэ өвчтөн нэмэх</h2>
+      <div class="form-group">
+        <label>Овог</label>
+        <input type="text" id="pt-lastname" placeholder="Жишээ: Батаа">
+      </div>
+      <div class="form-group">
+        <label>Нэр</label>
+        <input type="text" id="pt-firstname" placeholder="Жишээ: Дорж">
+      </div>
+      <div class="form-group">
+        <label>Төрсөн он</label>
+        <input type="number" id="pt-year" placeholder="1950" min="1920" max="2010">
+      </div>
+      <div class="form-group">
+        <label>Өрөө / Ор дугаар</label>
+        <input type="text" id="pt-room" placeholder="Жишээ: 203-А">
+      </div>
+      <div class="flex gap-3 mt-6">
+        <button onclick="savePatient()"
+          class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl text-base cursor-pointer border-none">Хадгалах</button>
+        <button onclick="closeModal()"
+          class="flex-1 bg-gray-100 text-gray-700 font-bold py-3 rounded-xl text-base cursor-pointer border-none">Болих</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Modal -->
+  <div class="modal-bg" id="qr-modal">
+    <div class="modal text-center">
+      <h2 class="text-xl font-bold text-gray-800 mb-2">📱 Өвчтөний линк болон QR</h2>
+      <p class="text-blue-600 font-bold text-lg mb-4" id="qr-pt-name"></p>
+      <div id="qrcode"
+        class="flex justify-center mb-4 p-4 bg-white border-2 border-gray-100 rounded-xl inline-block mx-auto"></div>
+      <input type="text" id="qr-link"
+        class="w-full p-3 border-2 border-gray-200 rounded-xl mb-4 text-center text-sm font-semibold text-gray-600 bg-gray-50 focus:outline-none"
+        readonly>
+      <div class="flex gap-3">
+        <button onclick="copyLink()"
+          class="flex-1 bg-blue-600 text-white font-bold py-3 rounded-xl text-base transition hover:bg-blue-700">📋
+          Хуулах</button>
+        <button onclick="closeQrModal()"
+          class="flex-1 bg-gray-200 text-gray-700 font-bold py-3 rounded-xl text-base transition hover:bg-gray-300">Хаах</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SheetJS for Excel export -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, getDocs, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // ⚠️ patient.html-тэй ижил Firebase тохиргоо оруулна уу
+    const firebaseConfig = {
+      apiKey: "AIzaSyBZ_k96ZmOFhzFsPFLMJQ9PpLrlfFfSAtc",
+      authDomain: "emneleg-project.firebaseapp.com",
+      projectId: "emneleg-project",
+      storageBucket: "emneleg-project.firebasestorage.app",
+      messagingSenderId: "747517203584",
+      appId: "1:747517203584:web:7f9c5db0fa183ff630c265",
+      measurementId: "G-RV3LS55CQE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    // Глобал хэрэглэхийн тулд
+    window._db = db;
+    window._col = collection;
+    window._add = addDoc;
+    window._get = getDocs;
+    window._qry = query;
+    window._whr = where;
+    window._ord = orderBy;
+
+    // Өгөгдөл татах
+    window.loadData = async function () {
+      const date = document.getElementById("date-filter").value;
+      if (!date) return;
+
+      try {
+        // Өвчтөн татах
+        const ptSnap = await getDocs(collection(db, "patients"));
+        const patients = {};
+        ptSnap.forEach(d => { patients[d.id] = d.data(); });
+
+        // Тэрхүү өдрийн бүртгэл татах
+        const rSnap = await getDocs(query(
+          collection(db, "fluid_records"),
+          where("date", "==", date)
+        ));
+        const records = {};
+        rSnap.forEach(d => {
+          const r = d.data();
+          if (!records[r.patientId]) records[r.patientId] = [];
+          records[r.patientId].push(r);
+        });
+
+        // Нэгтгэл тооцох
+        const rows = [];
+        for (const [ptId, pt] of Object.entries(patients)) {
+          const recs = records[ptId] || [];
+          if (recs.length === 0) {
+            rows.push({ pt, ptId, empty: true });
+          } else {
+            const agg = {
+              out_shed: 0, out_davs: 0, out_bur_b: 0, out_bur_z: 0, out_sharkh: 0, out_utga: 0,
+              in_tsai: 0, in_hool: 0, in_suds: 0, totalOut: 0, totalIn: 0, balance: 0, temps: []
+            };
+            recs.forEach(r => {
+              ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga",
+                "in_tsai", "in_hool", "in_suds", "totalOut", "totalIn", "balance"].forEach(k => agg[k] += (r[k] || 0));
+              if (r.temp) agg.temps.push(r.temp);
+            });
+            agg.maxTemp = agg.temps.length ? Math.max(...agg.temps) : null;
+            rows.push({ pt, ptId, agg, count: recs.length });
+          }
+        }
+
+        // Хүснэгт дүүргэх
+        renderTable(rows);
+        updateStats(rows);
+        window._tableData = rows;
+      } catch (e) {
+        document.getElementById("table-body").innerHTML =
+          '<tr><td colspan="15" class="text-center text-red-500 py-8">Firebase холбогдоогүй байна. Тохиргоогоо шалгана уу.</td></tr>';
+      }
+    };
+
+    window.savePatient = async function () {
+      const name = (document.getElementById("pt-lastname").value + " " + document.getElementById("pt-firstname").value).trim();
+      const year = document.getElementById("pt-year").value;
+      const room = document.getElementById("pt-room").value;
+      if (!name || !year) { alert("Нэр болон төрсөн оныг заавал оруулна уу!"); return; }
+      try {
+        const docRef = await addDoc(collection(db, "patients"), { name, birthYear: +year, room });
+        closeModal();
+        // alert("✅ Өвчтөн нэмэгдлээ!");
+        loadData();
+        showQrModal(docRef.id, name);
+      } catch (e) {
+        alert("Алдаа: " + e.message);
+      }
+    };
+
+    window.showQrModal = function (id, name) {
+      document.getElementById("qr-modal").classList.add("show");
+      document.getElementById("qr-pt-name").textContent = name;
+
+      // Create absolute URL based on current host path
+      let path = window.location.pathname;
+      if (path.endsWith("dashboard.html")) {
+        path = path.replace("dashboard.html", "patient.html");
+      } else {
+        path = path + "/patient.html"; // fallback
+      }
+      const link = window.location.origin + path + "?id=" + id;
+
+      document.getElementById("qr-link").value = link;
+      document.getElementById("qrcode").innerHTML = "";
+      new QRCode(document.getElementById("qrcode"), {
+        text: link,
+        width: 200,
+        height: 200,
+        colorDark: "#000000",
+        colorLight: "#ffffff",
+        correctLevel: QRCode.CorrectLevel.H
+      });
+    }
+
+    window.closeQrModal = function () {
+      document.getElementById("qr-modal").classList.remove("show");
+    }
+
+    window.copyLink = function () {
+      const linkObj = document.getElementById("qr-link");
+      linkObj.select();
+      document.execCommand("copy");
+      alert("✅ Линк амжилттай хуулагдлаа!");
+    }
+
+    // Эхлүүлэх
+    const today = new Date().toISOString().split("T")[0];
+    document.getElementById("date-filter").value = today;
     loadData();
-    showQrModal(docRef.id, name);
-  } catch(e) {
-    alert("Алдаа: " + e.message);
-  }
-};
+  </script>
 
-window.showQrModal = function(id, name) {
-  document.getElementById("qr-modal").classList.add("show");
-  document.getElementById("qr-pt-name").textContent = name;
-  
-  // Create absolute URL based on current host path
-  let path = window.location.pathname;
-  if(path.endsWith("dashboard.html")) {
-      path = path.replace("dashboard.html", "patient.html");
-  } else {
-      path = path + "/patient.html"; // fallback
-  }
-  const link = window.location.origin + path + "?id=" + id;
-  
-  document.getElementById("qr-link").value = link;
-  document.getElementById("qrcode").innerHTML = "";
-  new QRCode(document.getElementById("qrcode"), {
-    text: link,
-    width: 200,
-    height: 200,
-    colorDark : "#000000",
-    colorLight : "#ffffff",
-    correctLevel : QRCode.CorrectLevel.H
-  });
-}
+  <script>
+    // Огноо
+    const now = new Date();
+    document.getElementById("today-label").textContent =
+      now.getFullYear() + " оны " + (now.getMonth() + 1) + " дугаар сарын " + now.getDate();
 
-window.closeQrModal = function() {
-  document.getElementById("qr-modal").classList.remove("show");
-}
-
-window.copyLink = function() {
-  const linkObj = document.getElementById("qr-link");
-  linkObj.select();
-  document.execCommand("copy");
-  alert("✅ Линк амжилттай хуулагдлаа!");
-}
-
-// Эхлүүлэх
-const today = new Date().toISOString().split("T")[0];
-document.getElementById("date-filter").value = today;
-loadData();
-</script>
-
-<script>
-// Огноо
-const now = new Date();
-document.getElementById("today-label").textContent =
-  now.getFullYear() + " оны " + (now.getMonth()+1) + " дугаар сарын " + now.getDate();
-
-function renderTable(rows) {
-  const tbody = document.getElementById("table-body");
-  if (!rows.length) {
-    tbody.innerHTML = '<tr><td colspan="15" class="text-center text-gray-400 py-12">Өгөгдөл байхгүй</td></tr>';
-    return;
-  }
-  tbody.innerHTML = rows.map(r => {
-    if (r.empty) {
-      return `<tr>
-        <td class="text-left font-semibold">${r.pt.name}<br><span class="text-xs text-gray-400">${r.pt.room||''}</span></td>
+    function renderTable(rows) {
+      const tbody = document.getElementById("table-body");
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="15" class="text-center text-gray-400 py-12">Өгөгдөл байхгүй</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        if (r.empty) {
+          return `<tr>
+        <td class="text-left font-semibold">${r.pt.name}<br><span class="text-xs text-gray-400">${r.pt.room || ''}</span></td>
         <td colspan="13" class="text-gray-300 italic">— бүртгэл ороогүй —</td>
         <td>
           <span class="text-xs text-orange-500 font-semibold mb-1 block">0 удаа</span>
           <button onclick="showQrModal('${r.ptId}', '${r.pt.name.replace(/'/g, "\\'")}')" class="bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs py-1.5 px-3 rounded-lg font-bold border border-gray-200">QR/Link</button>
         </td>
       </tr>`;
-    }
-    const a = r.agg;
-    const balClass = a.balance > 0 ? "bal-pos" : a.balance < 0 ? "bal-neg" : "bal-zero";
-    const balBadge = a.balance > 0
-      ? `<span class="badge-pos">+${a.balance}</span>`
-      : a.balance < 0
-      ? `<span class="badge-neg">${a.balance}</span>`
-      : `<span style="color:#6b7280;font-weight:700">0</span>`;
-    const tempStr = a.maxTemp
-      ? `<span class="${a.maxTemp >= 38 ? 'temp-hot' : 'temp-norm'}">${a.maxTemp.toFixed(1)}°</span>`
-      : "—";
-    return `<tr class="detail-row">
-      <td class="text-left"><span class="font-bold">${r.pt.name}</span><br><span class="text-xs text-gray-400">${r.pt.room||''}</span></td>
-      <td>${a.out_shed||0}</td>
-      <td>${a.out_davs||0}</td>
-      <td>${a.out_bur_b||0}</td>
-      <td>${a.out_bur_z||0}</td>
-      <td>${a.out_sharkh||0}</td>
-      <td>${a.out_utga||0}</td>
+        }
+        const a = r.agg;
+        const balClass = a.balance > 0 ? "bal-pos" : a.balance < 0 ? "bal-neg" : "bal-zero";
+        const balBadge = a.balance > 0
+          ? `<span class="badge-pos">+${a.balance}</span>`
+          : a.balance < 0
+            ? `<span class="badge-neg">${a.balance}</span>`
+            : `<span style="color:#6b7280;font-weight:700">0</span>`;
+        const tempStr = a.maxTemp
+          ? `<span class="${a.maxTemp >= 38 ? 'temp-hot' : 'temp-norm'}">${a.maxTemp.toFixed(1)}°</span>`
+          : `<span class="text-xs text-gray-400 font-bold">Хэмжээгүй</span>`;
+        return `<tr class="detail-row">
+      <td class="text-left"><span class="font-bold">${r.pt.name}</span><br><span class="text-xs text-gray-400">${r.pt.room || ''}</span></td>
+      <td>${a.out_shed || 0}</td>
+      <td>${a.out_davs || 0}</td>
+      <td>${a.out_bur_b || 0}</td>
+      <td>${a.out_bur_z || 0}</td>
+      <td>${a.out_sharkh || 0}</td>
+      <td>${a.out_utga || 0}</td>
       <td class="font-bold text-red-600">${a.totalOut}</td>
-      <td>${a.in_tsai||0}</td>
-      <td>${a.in_hool||0}</td>
-      <td>${a.in_suds||0}</td>
+      <td>${a.in_tsai || 0}</td>
+      <td>${a.in_hool || 0}</td>
+      <td>${a.in_suds || 0}</td>
       <td class="font-bold text-green-600">${a.totalIn}</td>
       <td>${balBadge}</td>
       <td>${tempStr}</td>
@@ -341,60 +507,61 @@ function renderTable(rows) {
         <button onclick="showQrModal('${r.ptId}', '${r.pt.name.replace(/'/g, "\\'")}')" class="bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs py-1.5 px-3 rounded-lg font-bold border border-blue-200 transition">QR/Link</button>
       </td>
     </tr>`;
-  }).join("");
-}
-
-function updateStats(rows) {
-  const total = rows.length;
-  const recorded = rows.filter(r => !r.empty).length;
-  const neg = rows.filter(r => !r.empty && r.agg.balance < 0).length;
-  const fever = rows.filter(r => !r.empty && r.agg.maxTemp && r.agg.maxTemp >= 38).length;
-  document.getElementById("stat-total").textContent = total;
-  document.getElementById("stat-recorded").textContent = recorded;
-  document.getElementById("stat-neg").textContent = neg;
-  document.getElementById("stat-fever").textContent = fever;
-}
-
-function showAddModal() { document.getElementById("add-modal").classList.add("show"); }
-function closeModal()   { document.getElementById("add-modal").classList.remove("show"); }
-
-// Excel export
-window.exportExcel = function() {
-  const date = document.getElementById("date-filter").value;
-  const data = window._tableData || [];
-  if (!data.length) { alert("Гаргах өгөгдөл байхгүй."); return; }
-
-  const rows = [
-    ["Нэр", "Өрөө", "Шэдэх сув", "Давсаг", "Б.Бүүр", "З.Бүүр", "Шарх", "Утган",
-     "Нийт гарсан", "Бор цай", "Хоол", "Судс", "Нийт орсон", "Баланс", "Хамгийн их халуун", "Бүртгэлийн тоо"]
-  ];
-
-  data.forEach(r => {
-    if (r.empty) {
-      rows.push([r.pt.name, r.pt.room||"", 0,0,0,0,0,0, 0, 0,0,0, 0, 0, "", "0"]);
-    } else {
-      const a = r.agg;
-      rows.push([
-        r.pt.name, r.pt.room||"",
-        a.out_shed, a.out_davs, a.out_bur_b, a.out_bur_z, a.out_sharkh, a.out_utga, a.totalOut,
-        a.in_tsai, a.in_hool, a.in_suds, a.totalIn,
-        a.balance, a.maxTemp ? a.maxTemp.toFixed(1) : "", r.count
-      ]);
+      }).join("");
     }
-  });
 
-  const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = rows[0].map(() => ({ wch: 14 }));
-  // Гарчгийн мөрийг тодруулах
-  rows[0].forEach((_, i) => {
-    const cell = ws[XLSX.utils.encode_cell({r:0, c:i})];
-    if (cell) { cell.s = { font: { bold: true }, fill: { fgColor: { rgb: "EFF6FF" } } }; }
-  });
+    function updateStats(rows) {
+      const total = rows.length;
+      const recorded = rows.filter(r => !r.empty).length;
+      const neg = rows.filter(r => !r.empty && r.agg.balance < 0).length;
+      const fever = rows.filter(r => !r.empty && r.agg.maxTemp && r.agg.maxTemp >= 38).length;
+      document.getElementById("stat-total").textContent = total;
+      document.getElementById("stat-recorded").textContent = recorded;
+      document.getElementById("stat-neg").textContent = neg;
+      document.getElementById("stat-fever").textContent = fever;
+    }
 
-  const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, date);
-  XLSX.writeFile(wb, `shingeniin_balance_${date}.xlsx`);
-};
-</script>
+    function showAddModal() { document.getElementById("add-modal").classList.add("show"); }
+    function closeModal() { document.getElementById("add-modal").classList.remove("show"); }
+
+    // Excel export
+    window.exportExcel = function () {
+      const date = document.getElementById("date-filter").value;
+      const data = window._tableData || [];
+      if (!data.length) { alert("Гаргах өгөгдөл байхгүй."); return; }
+
+      const rows = [
+        ["Нэр", "Өрөө", "Шэдэх сув", "Давсаг", "Б.Бүүр", "З.Бүүр", "Шарх", "Утган",
+          "Нийт гарсан", "Бор цай", "Хоол", "Судс", "Нийт орсон", "Баланс", "Хамгийн их халуун", "Бүртгэлийн тоо"]
+      ];
+
+      data.forEach(r => {
+        if (r.empty) {
+          rows.push([r.pt.name, r.pt.room || "", 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, "", "0"]);
+        } else {
+          const a = r.agg;
+          rows.push([
+            r.pt.name, r.pt.room || "",
+            a.out_shed, a.out_davs, a.out_bur_b, a.out_bur_z, a.out_sharkh, a.out_utga, a.totalOut,
+            a.in_tsai, a.in_hool, a.in_suds, a.totalIn,
+            a.balance, a.maxTemp ? a.maxTemp.toFixed(1) : "", r.count
+          ]);
+        }
+      });
+
+      const ws = XLSX.utils.aoa_to_sheet(rows);
+      ws["!cols"] = rows[0].map(() => ({ wch: 14 }));
+      // Гарчгийн мөрийг тодруулах
+      rows[0].forEach((_, i) => {
+        const cell = ws[XLSX.utils.encode_cell({ r: 0, c: i })];
+        if (cell) { cell.s = { font: { bold: true }, fill: { fgColor: { rgb: "EFF6FF" } } }; }
+      });
+
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, date);
+      XLSX.writeFile(wb, `shingeniin_balance_${date}.xlsx`);
+    };
+  </script>
 </body>
+
 </html>
