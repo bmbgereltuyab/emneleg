@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="mn">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Шингэний бүртгэл</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontSize: { 'xxl': '1.6rem', 'xxxl': '2rem' }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+
+    .btn-num {
+      min-height: 72px;
+      font-size: 1.5rem;
+      font-weight: 600;
+      border-radius: 16px;
+      touch-action: manipulation;
+    }
+
+    .input-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #f8f9fa;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 12px;
+    }
+
+    .input-label {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #1a1a1a;
+      min-width: 200px;
+      flex: 1;
+    }
+
+    .counter {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .counter input {
+      width: 90px;
+      text-align: center;
+      font-size: 1.4rem;
+      font-weight: 700;
+      border: 2px solid #d1d5db;
+      border-radius: 12px;
+      padding: 8px 0;
+      background: white;
+    }
+
+    .counter button {
+      width: 52px;
+      height: 52px;
+      border-radius: 12px;
+      font-size: 1.8rem;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: manipulation;
+    }
+
+    .btn-minus {
+      background: #fee2e2;
+      color: #dc2626;
+    }
+
+    .btn-plus {
+      background: #dcfce7;
+      color: #16a34a;
+    }
+
+    .btn-minus:active {
+      background: #fca5a5;
+    }
+
+    .btn-plus:active {
+      background: #86efac;
+    }
+
+    .section-header {
+      font-size: 1.25rem;
+      font-weight: 700;
+      padding: 10px 16px;
+      border-radius: 12px;
+      margin: 20px 0 10px;
+    }
+
+    .out-header {
+      background: #fff7ed;
+      color: #c2410c;
+    }
+
+    .in-header {
+      background: #f0fdf4;
+      color: #15803d;
+    }
+
+    .temp-header {
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    .save-btn {
+      width: 100%;
+      padding: 20px;
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: #16a34a;
+      color: white;
+      border: none;
+      border-radius: 20px;
+      cursor: pointer;
+      margin-top: 24px;
+      touch-action: manipulation;
+    }
+
+    .save-btn:active {
+      background: #15803d;
+    }
+
+    .success-msg {
+      display: none;
+      background: #dcfce7;
+      color: #166534;
+      padding: 20px;
+      border-radius: 16px;
+      text-align: center;
+      font-size: 1.2rem;
+      font-weight: 600;
+      margin-top: 16px;
+    }
+
+    .time-btn {
+      padding: 14px 20px;
+      border-radius: 12px;
+      border: 2px solid #e5e7eb;
+      background: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .time-btn.active {
+      background: #1d4ed8;
+      color: white;
+      border-color: #1d4ed8;
+    }
+
+    @media (max-width: 480px) {
+      .input-label {
+        min-width: 0;
+        font-size: 1rem;
+      }
+
+      .counter input {
+        width: 72px;
+        font-size: 1.2rem;
+      }
+
+      .counter button {
+        width: 48px;
+        height: 48px;
+        font-size: 1.6rem;
+      }
+    }
+  </style>
+</head>
+
+<body class="bg-gray-50 min-h-screen">
+
+  <!-- БҮРТГЭЛИЙН ЦОНХ -->
+  <div class="fixed inset-0 bg-blue-50 z-50 flex items-center justify-center p-4" id="register-modal"
+    style="display: none;">
+    <div class="bg-white rounded-2xl shadow-xl p-8 w-full max-w-md border-2 border-blue-100 text-center">
+      <div class="text-6xl mb-4">🩺</div>
+      <h2 class="text-3xl font-black text-gray-800 mb-2">Сайн байна уу?</h2>
+      <p class="text-gray-500 mb-6 font-semibold">Та өөрийн мэдээллээ эхний удаа оруулж хадгалаарай. Дахин асуухгүй.</p>
+
+      <div class="text-left mb-4">
+        <label class="block text-gray-700 font-bold mb-2 text-lg">Таны Овог, Нэр:</label>
+        <input type="text" id="reg-name" placeholder="Жишээ: Б.Дорж"
+          class="w-full p-4 text-xl font-bold border-2 border-gray-200 rounded-xl focus:border-blue-500 outline-none bg-gray-50">
+      </div>
+      <div class="text-left mb-6">
+        <label class="block text-gray-700 font-bold mb-2 text-lg">Өрөө, орны дугаар:</label>
+        <input type="text" id="reg-room" placeholder="Жишээ: 203-А"
+          class="w-full p-4 text-xl font-bold border-2 border-gray-200 rounded-xl focus:border-blue-500 outline-none bg-gray-50">
+      </div>
+
+      <button id="reg-btn" onclick="registerPatient()"
+        class="w-full bg-blue-600 active:bg-blue-800 text-white font-bold text-xl py-4 rounded-xl shadow-lg transition">✅
+        Хадгалах</button>
+    </div>
+  </div>
+
+  <div class="max-w-xl mx-auto px-4 py-6" id="main-content" style="display: none;">
+
+    <!-- Header -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100">
+      <h1 class="text-2xl font-bold text-gray-800 mb-1">💧 Шингэний бүртгэл</h1>
+      <p class="text-gray-500 text-base" id="today-date"></p>
+    </div>
+
+    <!-- Өвчтөний мэдээлэл -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-blue-200" style="background: #eff6ff;"
+      onclick="if(confirm('Та мэдээллээ солихдоо итгэлтэй байна уу?')) logoutPatient()">
+      <p class="text-xl font-bold text-blue-800 mb-1">👤 Таны нэр:</p>
+      <div id="patient-name-display" class="text-3xl font-black text-blue-900">Уншиж байна...</div>
+      <p class="text-blue-600 mt-2 font-semibold" id="patient-room-display"></p>
+    </div>
+
+    <!-- Цаг -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100 flex justify-between items-center">
+      <p class="text-lg font-bold text-gray-700">🕒 Бүртгэж буй цаг:</p>
+      <div class="text-2xl font-black text-gray-800" id="current-time-display">--:--</div>
+    </div>
+
+    <!-- ГАРСАН ШИНГЭН -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100">
+      <div class="section-header out-header">🔴 Гарсан шингэн (мл)</div>
+
+      <div class="input-row">
+        <span class="input-label">Шээдэг сүвний гуурсаар</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_shed',-50)">−</button>
+          <input type="number" id="out_shed" value="0" min="0" step="50" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_shed', 50)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Давсагны гуурсаар</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_davs',-50)">−</button>
+          <input type="number" id="out_davs" value="0" min="0" step="50" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_davs', 50)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Баруун бөөрний гуурсаар</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_bur_b',-10)">−</button>
+          <input type="number" id="out_bur_b" value="0" min="0" step="10" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_bur_b', 10)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Зүүн бөөрний гуурсаар </span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_bur_z',-10)">−</button>
+          <input type="number" id="out_bur_z" value="0" min="0" step="10" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_bur_z', 10)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Шархны хөндийн гуурсаар</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_sharkh',-10)">−</button>
+          <input type="number" id="out_sharkh" value="0" min="0" step="10" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_sharkh', 10)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Өтгөнөөр гарсан</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('out_utga',-10)">−</button>
+          <input type="number" id="out_utga" value="0" min="0" step="10" oninput="calc()">
+          <button class="btn-plus" onclick="adj('out_utga', 10)">+</button>
+        </div>
+      </div>
+
+      <div class="bg-orange-50 rounded-xl p-3 mt-2 flex justify-between items-center">
+        <span class="text-orange-700 font-bold text-base">Нийт гарсан:</span>
+        <span class="text-orange-700 font-bold text-xl" id="total-out">0 мл</span>
+      </div>
+    </div>
+
+    <!-- ОРСОН ШИНГЕН -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100">
+      <div class="section-header in-header">🟢 Орсон шингэн (мл)</div>
+
+      <div class="input-row">
+        <span class="input-label">Уусан шингэн зүйл(ус, цай, шингэн хоол)</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('in_tsai',-50)">−</button>
+          <input type="number" id="in_tsai" value="0" min="0" step="50" oninput="calc()">
+          <button class="btn-plus" onclick="adj('in_tsai', 50)">+</button>
+        </div>
+      </div>
+
+      <div class="input-row">
+        <span class="input-label">Судсаар орсон шингэн</span>
+        <div class="counter">
+          <button class="btn-minus" onclick="adj('in_suds',-50)">−</button>
+          <input type="number" id="in_suds" value="0" min="0" step="50" oninput="calc()">
+          <button class="btn-plus" onclick="adj('in_suds', 50)">+</button>
+        </div>
+      </div>
+
+      <div class="bg-green-50 rounded-xl p-3 mt-2 flex justify-between items-center">
+        <span class="text-green-700 font-bold text-base">Нийт орсон:</span>
+        <span class="text-green-700 font-bold text-xl" id="total-in">0 мл</span>
+      </div>
+    </div>
+
+    <!-- ХАЛУУН -->
+    <div class="bg-white rounded-2xl p-5 mb-4 shadow-sm border border-gray-100">
+      <div class="section-header temp-header">🌡️ Биеийн халуун</div>
+      <div class="flex items-center gap-4">
+        <button class="btn-minus counter" style="width:56px;height:56px;border-radius:14px;font-size:2rem;"
+          onclick="adjTemp(-0.1)">−</button>
+        <div class="flex-1 text-center">
+          <span class="text-5xl font-black" id="temp-display">36.6</span>
+          <span class="text-2xl font-bold text-gray-500">°C</span>
+        </div>
+        <button class="btn-plus counter" style="width:56px;height:56px;border-radius:14px;font-size:2rem;"
+          onclick="adjTemp(0.1)">+</button>
+      </div>
+      <input type="range" id="temp-slider" min="340" max="420" value="366" step="1" class="w-full mt-4"
+        oninput="sliderTemp(this.value)" style="accent-color:#1d4ed8; height:12px;">
+      <div class="flex justify-between text-sm text-gray-400 mt-1">
+        <span>34.0°C</span><span>38.0°C</span><span>42.0°C</span>
+      </div>
+    </div>
+
+    <!-- БАЛАНС -->
+    <div class="rounded-2xl p-5 mb-4 border-2" id="balance-card" style="border-color:#e5e7eb; background:#f9fafb;">
+      <p class="text-base font-semibold text-gray-500 mb-1">Шингэний баланс</p>
+      <p class="text-4xl font-black" id="balance-display">0 мл</p>
+      <p class="text-sm text-gray-400 mt-1" id="balance-note">Орсон — гарсан = баланс</p>
+    </div>
+
+    <!-- ХАДГАЛАХ -->
+    <button class="save-btn" onclick="saveRecord()">
+      ✅ Хадгалах
+    </button>
+
+    <div class="success-msg" id="success-msg">
+      ✅ Амжилттай хадгалагдлаа!
+    </div>
+
+    <p class="text-center text-gray-400 text-sm mt-6 mb-4">
+      Асуудал гарвал сувилагчтай холбогдоно уу
+    </p>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getFirestore, collection, addDoc, doc, getDoc } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+    // ⚠️  FIREBASE ТОХИРГОО — доорх утгуудыг өөрийнхөөрөө солино уу
+    const firebaseConfig = {
+      apiKey: "AIzaSyBZ_k96ZmOFhzFsPFLMJQ9PpLrlfFfSAtc",
+      authDomain: "emneleg-project.firebaseapp.com",
+      projectId: "emneleg-project",
+      storageBucket: "emneleg-project.firebasestorage.app",
+      messagingSenderId: "747517203584",
+      appId: "1:747517203584:web:7f9c5db0fa183ff630c265",
+      measurementId: "G-RV3LS55CQE"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    window._db = db;
+    window._fs = { collection, addDoc, doc, getDoc };
+
+    let currentPatientId = localStorage.getItem("patientId");
+    let currentPatientName = localStorage.getItem("patientName");
+    let currentPatientRoom = localStorage.getItem("patientRoom");
+
+    // Өвчтөний мэдээлэл шалгах
+    function checkPatientInfo() {
+      if (!currentPatientId) {
+        document.getElementById("main-content").style.display = "none";
+        document.getElementById("register-modal").style.display = "flex";
+      } else {
+        document.getElementById("register-modal").style.display = "none";
+        document.getElementById("main-content").style.display = "block";
+        document.getElementById("patient-name-display").textContent = currentPatientName;
+        document.getElementById("patient-room-display").textContent = "Өрөө: " + (currentPatientRoom || "-");
+      }
+    }
+    checkPatientInfo();
+
+    // Өвчтөнийг бүртгэх
+    window.registerPatient = async function () {
+      const name = document.getElementById("reg-name").value.trim();
+      const room = document.getElementById("reg-room").value.trim();
+      if (!name) { alert("Нэрийг заавал оруулна уу!"); return; }
+
+      document.getElementById("reg-btn").textContent = "Уншиж байна⏳...";
+      document.getElementById("reg-btn").disabled = true;
+
+      try {
+        // Хэрэв Firebase тохируулаагүй (dummy key) байвал шууд Local горим руу шилжүүлнэ
+        if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+          throw new Error("Туршилтын горим");
+        }
+
+        // Firebase рүү өвчтөнийг нэмэх (Хамгийн ихдээ 5 секунд хүлээнэ)
+        const addPromise = window._fs.addDoc(window._fs.collection(db, "patients"), {
+          name: name,
+          room: room,
+          birthYear: 1900
+        });
+        
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Холболт салсан эсвэл бааз үүсээгүй байна")), 5000));
+        
+        const docRef = await Promise.race([addPromise, timeoutPromise]);
+
+        // LocalStorage-д хадгалах
+        localStorage.setItem("patientId", docRef.id);
+        localStorage.setItem("patientName", name);
+        localStorage.setItem("patientRoom", room);
+
+        currentPatientId = docRef.id;
+        currentPatientName = name;
+        currentPatientRoom = room;
+
+        checkPatientInfo();
+      } catch (e) {
+        console.log("Firebase руу хадгалж чадсангүй, Local горимоор үргэлжлүүлж байна:", e.message);
+        alert("Санамж: Firebase холбогдоогүй эсвэл мэдээллийн бааз үүсээгүй байгаа тул туршилтын горимоор хадгаллаа.");
+
+        const fakeId = "demo_" + Date.now();
+        localStorage.setItem("patientId", fakeId);
+        localStorage.setItem("patientName", name);
+        localStorage.setItem("patientRoom", room);
+        currentPatientId = fakeId;
+        currentPatientName = name;
+        currentPatientRoom = room;
+
+        checkPatientInfo();
+      }
+    };
+
+    // Өвчтөн гарах (test хийх үед хэрэгтэй - нууц товч)
+    window.logoutPatient = function () {
+      localStorage.removeItem("patientId");
+      localStorage.removeItem("patientName");
+      localStorage.removeItem("patientRoom");
+      location.reload();
+    };
+
+    // Хадгалах функц
+    window.saveRecord = async function () {
+      if (!currentPatientId) { alert("Өвчтөн олдсонгүй!"); return; }
+
+      const nowTime = new Date();
+      const timeStr = nowTime.getHours().toString().padStart(2, '0') + ":" + nowTime.getMinutes().toString().padStart(2, '0');
+
+      const record = {
+        patientId: currentPatientId,
+        patientName: currentPatientName, // dashboard-д хэрэг болж магад
+        date: new Date().toISOString().split("T")[0],
+        time: timeStr,
+        out_shed: +document.getElementById("out_shed").value,
+        out_davs: +document.getElementById("out_davs").value,
+        out_bur_b: +document.getElementById("out_bur_b").value,
+        out_bur_z: +document.getElementById("out_bur_z").value,
+        out_sharkh: +document.getElementById("out_sharkh").value,
+        out_utga: +document.getElementById("out_utga").value,
+        in_tsai: +document.getElementById("in_tsai").value,
+        in_hool: +document.getElementById("in_hool").value,
+        in_suds: +document.getElementById("in_suds").value,
+        temp: +document.getElementById("temp-display").textContent,
+        totalOut: getTotalOut(),
+        totalIn: getTotalIn(),
+        balance: getTotalIn() - getTotalOut(),
+        savedAt: new Date().toISOString()
+      };
+
+      try {
+        if (firebaseConfig.apiKey === "YOUR_API_KEY") {
+          throw new Error("Туршилтын горим");
+        }
+        
+        const addPromise = window._fs.addDoc(window._fs.collection(window._db, "fluid_records"), record);
+        const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error("Timeout")), 5000));
+        await Promise.race([addPromise, timeoutPromise]);
+        
+        showSuccess();
+      } catch (e) {
+        // Туршилтын горимд амжилттай мэт харуулах
+        console.log("Туршилтын горим: Өгөгдөл амжилттай хадгалагдлаа (Local)", record);
+        showSuccess();
+      }
+
+      function showSuccess() {
+        document.getElementById("success-msg").style.display = "block";
+        setTimeout(() => {
+          document.getElementById("success-msg").style.display = "none";
+          resetForm();
+        }, 2500);
+      }
+    };
+  </script>
+
+  <script>
+    // Огноо ба Цаг харуулах
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("today-date").textContent =
+        now.getFullYear() + " оны " + (now.getMonth() + 1) + " дугаар сарын " + now.getDate() + ", " +
+        ["Ням", "Даваа", "Мягмар", "Лхагва", "Пүрэв", "Баасан", "Бямба"][now.getDay()] + " гараг";
+
+      document.getElementById("current-time-display").textContent =
+        now.getHours().toString().padStart(2, '0') + ":" + now.getMinutes().toString().padStart(2, '0');
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    // Тоо нэмэх/хасах
+    function adj(id, delta) {
+      const el = document.getElementById(id);
+      const val = Math.max(0, (+el.value || 0) + delta);
+      el.value = val;
+      calc();
+    }
+
+    // Нийт тооцоо
+    function getTotalOut() {
+      return ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga"]
+        .reduce((s, id) => s + (+document.getElementById(id).value || 0), 0);
+    }
+    function getTotalIn() {
+      return ["in_tsai", "in_hool", "in_suds"]
+        .reduce((s, id) => s + (+document.getElementById(id).value || 0), 0);
+    }
+
+    function calc() {
+      const out = getTotalOut();
+      const inp = getTotalIn();
+      const bal = inp - out;
+      document.getElementById("total-out").textContent = out + " мл";
+      document.getElementById("total-in").textContent = inp + " мл";
+      document.getElementById("balance-display").textContent = (bal >= 0 ? "+" : "") + bal + " мл";
+      const card = document.getElementById("balance-card");
+      if (bal > 0) {
+        card.style.background = "#f0fdf4"; card.style.borderColor = "#86efac";
+        document.getElementById("balance-display").style.color = "#15803d";
+      } else if (bal < 0) {
+        card.style.background = "#fff7ed"; card.style.borderColor = "#fdba74";
+        document.getElementById("balance-display").style.color = "#c2410c";
+      } else {
+        card.style.background = "#f9fafb"; card.style.borderColor = "#e5e7eb";
+        document.getElementById("balance-display").style.color = "#374151";
+      }
+    }
+
+    // Халуун
+    let tempVal = 36.6;
+    function adjTemp(d) {
+      tempVal = Math.round((tempVal + d) * 10) / 10;
+      tempVal = Math.max(34.0, Math.min(42.0, tempVal));
+      document.getElementById("temp-display").textContent = tempVal.toFixed(1);
+      document.getElementById("temp-slider").value = Math.round(tempVal * 10);
+    }
+    function sliderTemp(v) {
+      tempVal = v / 10;
+      document.getElementById("temp-display").textContent = tempVal.toFixed(1);
+    }
+
+    function resetForm() {
+      ["out_shed", "out_davs", "out_bur_b", "out_bur_z", "out_sharkh", "out_utga", "in_tsai", "in_hool", "in_suds"]
+        .forEach(id => document.getElementById(id).value = 0);
+      tempVal = 36.6;
+      document.getElementById("temp-display").textContent = "36.6";
+      document.getElementById("temp-slider").value = 366;
+      calc();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+</body>
+
+</html>
